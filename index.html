@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix It Now — Campus Issue Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #f3f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .app-header {
+      background: linear-gradient(135deg, #0d2b6b, #1d4ed8);
+      color: white;
+      padding: 22px 18px 28px;
+      border-bottom-left-radius: 22px;
+      border-bottom-right-radius: 22px;
+    }
+    .main-card {
+      background: #ffffff;
+      border-radius: 18px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+      padding: 20px;
+      margin-top: -18px;
+    }
+    .nav-pills .nav-link { border-radius: 12px; font-weight: 600; color: #334155; }
+    .nav-pills .nav-link.active { background-color: #1d4ed8; color: #fff; }
+    .status-badge {
+      font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 999px;
+    }
+    .status-pending { background: #fef3c7; color: #b45309; }
+    .status-progress { background: #dbeafe; color: #1d4ed8; }
+    .status-resolved { background: #dcfce7; color: #15803d; }
+    .complaint-img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+  <div class="app-header text-center">
+    <h4 class="fw-bold mb-1">Fix It Now</h4>
+    <p class="mb-0 small opacity-75">Campus Issue Reporting & Live Tracking (iOS / Web)</p>
+  </div>
+
+  <div class="container" style="max-width: 540px;">
+    <div class="main-card mb-4">
+      <!-- Navigation Tabs -->
+      <ul class="nav nav-pills nav-fill mb-3 bg-light p-1 rounded-3" role="tablist">
+        <li class="nav-item">
+          <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-submit" type="button">Report Issue</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-track" type="button">Live Feed</button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- TAB 1: Submit Complaint -->
+        <div class="tab-pane fade show active" id="tab-submit">
+          <form id="complaintForm">
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Your Name / Roll No</label>
+              <input type="text" id="studentName" class="form-control" placeholder="e.g. Ali Raza (BSCS-7)" required />
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Issue Title</label>
+              <input type="text" id="title" class="form-control" placeholder="e.g. Projector Not Working" required />
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Issue Category</label>
+              <select id="category" class="form-select">
+                <option value="Lab">Lab</option>
+                <option value="Classroom">Classroom</option>
+                <option value="Facility">Facility</option>
+                <option value="Wi-Fi / IT">Wi-Fi / IT</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Location</label>
+              <input type="text" id="location" class="form-control" placeholder="e.g. CS Block, Lab 2" required />
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Problem Description</label>
+              <textarea id="description" class="form-control" rows="3" placeholder="Describe the problem in detail..." required></textarea>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Photo Evidence (Camera / Photo Library)</label>
+              <input type="file" id="photoInput" class="form-control" accept="image/*" />
+              <img id="previewImg" class="complaint-img d-none" alt="Preview" />
+            </div>
+
+            <button type="submit" id="submitBtn" class="btn btn-primary w-100 py-2 fw-bold rounded-3">
+              Submit Complaint
+            </button>
+          </form>
+        </div>
+
+        <!-- TAB 2: Live Complaints Feed -->
+        <div class="tab-pane fade" id="tab-track">
+          <div id="complaintsList" class="d-flex flex-column gap-3">
+            <p class="text-center text-muted small my-3">Loading live complaints...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, doc, setDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD9uqtclvRQoZiIv_0a1UH_d8vgKutzvDo",
+      authDomain: "smart-management-app-39f54.firebaseapp.com",
+      projectId: "smart-management-app-39f54",
+      storageBucket: "smart-management-app-39f54.firebasestorage.app",
+      messagingSenderId: "315286739455",
+      appId: "1:315286739455:web:30fc18bcc9bf40d8f2afca",
+      measurementId: "G-HB4EYDMG6P"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Cloudinary Settings
+    const CLOUD_NAME = "tt3yowcx";
+    const UPLOAD_PRESET = "ml_default";
+
+    // Image Preview
+    const photoInput = document.getElementById("photoInput");
+    const previewImg = document.getElementById("previewImg");
+    photoInput.addEventListener("change", () => {
+      const file = photoInput.files[0];
+      if (file) {
+        previewImg.src = URL.createObjectURL(file);
+        previewImg.classList.remove("d-none");
+      }
+    });
+
+    // Submit Complaint
+    document.getElementById("complaintForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      try {
+        let imageUrl = "";
+        const file = photoInput.files[0];
+
+        if (file) {
+          btn.textContent = "Uploading Photo...";
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("upload_preset", UPLOAD_PRESET);
+
+          const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+            method: "POST",
+            body: formData
+          });
+          const data = await res.json();
+          if (!data.secure_url) throw new Error("Cloudinary upload failed");
+          imageUrl = data.secure_url;
+        }
+
+        const docRef = doc(collection(db, "complaints"));
+        await setDoc(docRef, {
+          id: docRef.id,
+          title: document.getElementById("title").value.trim(),
+          description: document.getElementById("description").value.trim(),
+          category: document.getElementById("category").value,
+          location: document.getElementById("location").value.trim(),
+          imageUrl: imageUrl,
+          status: "Pending",
+          studentId: "web_ios_user",
+          studentName: document.getElementById("studentName").value.trim(),
+          assignedTo: "Unassigned",
+          adminRemarks: "",
+          timestamp: Date.now()
+        });
+
+        alert("Complaint submitted successfully!");
+        document.getElementById("complaintForm").reset();
+        previewImg.classList.add("d-none");
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit Complaint";
+      }
+    });
+
+    // Real-time Complaints Listener
+    const q = query(collection(db, "complaints"), orderBy("timestamp", "desc"));
+    onSnapshot(q, (snapshot) => {
+      const list = document.getElementById("complaintsList");
+      if (snapshot.empty) {
+        list.innerHTML = `<p class="text-center text-muted small my-3">No complaints found yet.</p>`;
+        return;
+      }
+      list.innerHTML = "";
+      snapshot.forEach((docSnap) => {
+        const c = docSnap.data();
+        const badgeClass =
+          c.status === "Resolved" ? "status-resolved" :
+          c.status === "In Progress" ? "status-progress" : "status-pending";
+        const dateStr = c.timestamp ? new Date(c.timestamp).toLocaleDateString() : "";
+
+        list.innerHTML += `
+          <div class="border rounded-4 p-3 bg-light">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <h6 class="fw-bold mb-1">${c.title || "Untitled"}</h6>
+              <span class="status-badge ${badgeClass}">${c.status || "Pending"}</span>
+            </div>
+            <div class="text-muted small mb-2">${c.category} • ${c.location} • ${dateStr}</div>
+            <p class="small mb-2">${c.description || ""}</p>
+            ${c.imageUrl ? `<img src="${c.imageUrl}" class="complaint-img mb-2" alt="Issue Photo" />` : ""}
+            <div class="small text-secondary border-top pt-2 mt-1">
+              <strong>By:</strong> ${c.studentName || "Student"} | <strong>Assigned:</strong> ${c.assignedTo || "Unassigned"}
+              ${c.adminRemarks ? `<br><strong>Remarks:</strong> ${c.adminRemarks}` : ""}
+            </div>
+          </div>
+        `;
+      });
+    });
+  </script>
+</body>
+</html>
