@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Fix It Now — iOS</title>
+  <title>Fix It Now — Smart Campus Portal</title>
 
   <!-- iOS Home Screen App (PWA) Settings -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -27,6 +27,13 @@
       padding: 22px;
       margin-top: -20px;
     }
+    .android-banner {
+      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+      border: 1px solid #6ee7b7;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
     .complaint-img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 14px; margin-top: 10px; }
     .ios-tip { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 12px; border-radius: 12px; padding: 10px 12px; }
   </style>
@@ -35,14 +42,26 @@
 
   <div class="app-header text-center">
     <h4 class="fw-bold mb-1">Fix It Now</h4>
-    <p class="mb-0 small opacity-75">Campus Issue Reporting Portal (iOS)</p>
+    <p id="headerSubtitle" class="mb-0 small opacity-75">Campus Issue Reporting Portal</p>
   </div>
 
   <div class="container" style="max-width: 540px;">
     <div class="main-card mb-4">
+
+      <!-- Android App Download Box (Auto-hidden on iPhone) -->
+      <div id="androidBox" class="android-banner text-center d-none">
+        <div class="fw-bold text-success mb-1">Android App Available</div>
+        <p class="small text-dark mb-2">Install the native Fix It Now Android app for student & admin dashboards.</p>
+        <a href="https://github.com/malikqurbanhussain05-spec/Fix-It-Now/releases/download/v1.0/FixItNow.apk"
+           class="btn btn-success w-100 fw-bold py-2 rounded-3 shadow-sm">
+          Download Android App (.apk)
+        </a>
+        <div class="text-muted mt-2" style="font-size: 11px;">Or submit your issue directly below without installing</div>
+      </div>
+
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h6 class="fw-bold text-primary mb-0">Report a Campus Issue</h6>
-        <span class="badge bg-light text-dark border">iOS Edition</span>
+        <span id="deviceBadge" class="badge bg-light text-dark border">Smart Portal</span>
       </div>
 
       <!-- Success Receipt Box -->
@@ -92,7 +111,7 @@
         </div>
 
         <div class="mb-3">
-          <label class="form-label fw-semibold small">Photo Evidence (iPhone Camera / Library)</label>
+          <label class="form-label fw-semibold small">Photo Evidence (Camera / Photo Library)</label>
           <input type="file" id="photoInput" class="form-control" accept="image/*" />
           <img id="previewImg" class="complaint-img d-none" alt="Preview" />
         </div>
@@ -101,7 +120,8 @@
           Submit Complaint
         </button>
 
-        <div class="ios-tip mt-3 text-center">
+        <!-- iOS Install Tip (Auto-shown only on iPhone/iPad) -->
+        <div id="iosTip" class="ios-tip mt-3 text-center d-none">
           <strong>iPhone Tip:</strong> Tap Safari <strong>Share (↑)</strong> → <strong>Add to Home Screen</strong> to install as an iOS App.
         </div>
       </form>
@@ -111,6 +131,32 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getFirestore, collection, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Smart Auto-Device Detection (iPhone vs Android)
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    const androidBox = document.getElementById("androidBox");
+    const iosTip = document.getElementById("iosTip");
+    const deviceBadge = document.getElementById("deviceBadge");
+    const headerSubtitle = document.getElementById("headerSubtitle");
+    let detectedSource = "web_user";
+
+    if (isIOS) {
+      headerSubtitle.textContent = "Campus Issue Reporting Portal (iOS)";
+      deviceBadge.textContent = "iOS Edition";
+      iosTip.classList.remove("d-none");
+      detectedSource = "ios_user";
+    } else if (isAndroid) {
+      headerSubtitle.textContent = "Campus Issue Reporting Portal (Android)";
+      deviceBadge.textContent = "Android Edition";
+      androidBox.classList.remove("d-none");
+      detectedSource = "android_web_user";
+    } else {
+      headerSubtitle.textContent = "Campus Issue Reporting Portal (Android & iOS)";
+      deviceBadge.textContent = "Universal Portal";
+      androidBox.classList.remove("d-none");
+    }
 
     const firebaseConfig = {
       apiKey: "AIzaSyD9uqtclvRQoZiIv_0a1UH_d8vgKutzvDo",
@@ -175,7 +221,7 @@
           location: document.getElementById("location").value.trim(),
           imageUrl: imageUrl,
           status: "Pending",
-          studentId: "ios_user",
+          studentId: detectedSource,
           studentName: document.getElementById("studentName").value.trim(),
           assignedTo: "Unassigned",
           adminRemarks: "",
