@@ -66,7 +66,7 @@
 
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h6 class="fw-bold text-primary mb-0">Report a Campus Issue</h6>
-        <span id="deviceBadge" class="badge bg-light text-dark border">Dual-AI Shield</span>
+        <span id="deviceBadge" class="badge bg-warning text-dark border">Loading AI...</span>
       </div>
 
       <!-- Success Receipt Box -->
@@ -146,47 +146,60 @@
     const deviceBadge = document.getElementById("deviceBadge");
     const headerSubtitle = document.getElementById("headerSubtitle");
     let detectedSource = "web_user";
+    let platformLabel = "Web";
 
     if (isIOS) {
       headerSubtitle.textContent = "Campus Issue Reporting Portal (iOS)";
-      deviceBadge.textContent = "iOS • Dual-AI";
       iosTip.classList.remove("d-none");
       detectedSource = "ios_user";
+      platformLabel = "iOS";
     } else if (isAndroid) {
       headerSubtitle.textContent = "Campus Issue Reporting Portal (Android)";
-      deviceBadge.textContent = "Android • Dual-AI";
       androidBox.classList.remove("d-none");
       detectedSource = "android_web_user";
+      platformLabel = "Android";
     } else {
       headerSubtitle.textContent = "Campus Issue Reporting Portal (Android & iOS)";
       androidBox.classList.remove("d-none");
     }
 
-    // Safe TensorFlow Backend Setup (Fixes iOS Safari WebGL Privacy Protection blocks)
+    // Load MobileNet v1 (Direct Google Cloud Storage URL - No CORS block!)
     let mobilenetModel = null;
     let nsfwModel = null;
+    let aiLoadPromise = null;
 
-    async function initAIModels() {
-      try {
-        await tf.ready();
-        if (tf.getBackend() !== "webgl") {
+    function initAIModels() {
+      if (aiLoadPromise) return aiLoadPromise;
+      aiLoadPromise = (async () => {
+        try {
+          await tf.ready();
+        } catch (e) {
           await tf.setBackend("cpu");
         }
-      } catch (e) {
-        await tf.setBackend("cpu");
-      }
 
-      if (!mobilenetModel && window.mobilenet) {
-        try { mobilenetModel = await window.mobilenet.load({ version: 2, alpha: 1.0 }); } catch (e) {}
-      }
-      if (!nsfwModel && window.nsfwjs) {
-        try { nsfwModel = await window.nsfwjs.load(); } catch (e) {}
-      }
+        if (window.mobilenet) {
+          mobilenetModel = await window.mobilenet.load({ version: 1, alpha: 1.0 });
+        }
+        if (window.nsfwjs) {
+          try { nsfwModel = await window.nsfwjs.load(); } catch (e) {}
+        }
+
+        if (mobilenetModel) {
+          deviceBadge.className = "badge bg-success text-white";
+          deviceBadge.textContent = `${platformLabel} • AI Active ✓`;
+        }
+      })().catch(err => {
+        aiLoadPromise = null;
+        deviceBadge.className = "badge bg-danger text-white";
+        deviceBadge.textContent = "AI Offline";
+        throw err;
+      });
+      return aiLoadPromise;
     }
     initAIModels();
 
-    // Helper: Downscale high-res iPhone photo to 224x224 canvas (prevents iOS Safari memory crash)
-    function createScanCanvas(imgEl, centerCrop = false) {
+    // Create 224x224 Canvas at different zoom levels (1.0 = Full, 0.65 = Medium Crop, 0.45 = Tight Screen Zoom)
+    function createScanCanvas(imgEl, cropRatio = 1.0) {
       const canvas = document.createElement("canvas");
       canvas.width = 224;
       canvas.height = 224;
@@ -195,10 +208,9 @@
       const w = imgEl.naturalWidth || imgEl.width;
       const h = imgEl.naturalHeight || imgEl.height;
 
-      if (centerCrop && w > 0 && h > 0) {
-        // Crop center 60% of the image (helps detect objects inside a laptop/phone screen)
-        const cropW = w * 0.6;
-        const cropH = h * 0.6;
+      if (cropRatio < 1.0 && w > 0 && h > 0) {
+        const cropW = w * cropRatio;
+        const cropH = h * cropRatio;
         const startX = (w - cropW) / 2;
         const startY = (h - cropH) / 2;
         ctx.drawImage(imgEl, startX, startY, cropW, cropH, 0, 0, 224, 224);
@@ -235,8 +247,9 @@
     let isScanning = false;
 
     const PROHIBITED_KEYWORDS = [
-      "revolver", "rifle", "assault rifle", "pistol", "gun", "holster",
-      "cannon", "cleaver", "hatchet", "scabbard", "beer", "wine", "syringe"
+      "revolver", "six-gun", "rifle", "assault rifle", "assault gun",
+      "holster", "cannon", "cleaver", "hatchet", "scabbard",
+      "beer bottle", "beer glass", "wine bottle", "syringe"
     ];
 
     photoInput.addEventListener("change", async () => {
@@ -255,30 +268,37 @@
       submitBtn.textContent = "AI Scanning Photo...";
 
       aiStatus.className = "small mt-2 fw-semibold text-primary";
-      aiStatus.textContent = "AI Scanning image for safety & prohibited objects...";
+      aiStatus.textContent = "AI Scanning image (Full + Zoomed Neural Analysis)...";
       aiStatus.classList.remove("d-none");
 
       try {
-        // Load image reliably before scanning
+        // Load image into preview element
         const objectUrl = URL.createObjectURL(file);
         await new Promise((resolve, reject) => {
           previewImg.onload = resolve;
           previewImg.onerror = reject;
           previewImg.src = objectUrl;
         });
+        if (previewImg.decode) {
+          try { await previewImg.decode(); } catch (e) {}
+        }
         previewImg.classList.remove("d-none");
 
+        // Ensure AI model is loaded (never skip silently!)
         await initAIModels();
+        if (!mobilenetModel) {
+          throw new Error("AI Model could not load. Please check internet and retry.");
+        }
 
-        // Create both Full-Frame and Center-Zoom 224x224 canvases
-        const fullCanvas = createScanCanvas(previewImg, false);
-        const zoomCanvas = createScanCanvas(previewImg, true);
+        // Scan 3 zoom levels: Full (100%), Medium Zoom (65%), Tight Screen Zoom (45%)
+        const fullCanvas = createScanCanvas(previewImg, 1.0);
+        const medCanvas = createScanCanvas(previewImg, 0.65);
+        const tightCanvas = createScanCanvas(previewImg, 0.45);
 
         let unsafeScore = 0;
         let detectedProhibited = null;
-        let topLabels = [];
 
-        // 1. Check Explicit / NSFW Content (if model loaded)
+        // 1. Check Explicit / NSFW Content
         if (nsfwModel) {
           const nsfwPreds = await nsfwModel.classify(fullCanvas);
           nsfwPreds.forEach(p => {
@@ -288,22 +308,21 @@
           });
         }
 
-        // 2. Check Prohibited Objects on BOTH Full Image & Center-Zoomed Image (Top 10 predictions)
-        if (mobilenetModel) {
-          const fullPreds = await mobilenetModel.classify(fullCanvas, 10);
-          const zoomPreds = await mobilenetModel.classify(zoomCanvas, 10);
-          const allPreds = [...fullPreds, ...zoomPreds];
+        // 2. Check Prohibited Objects across all 3 zoom levels
+        const predFull = await mobilenetModel.classify(fullCanvas, 10);
+        const predMed = await mobilenetModel.classify(medCanvas, 10);
+        const predTight = await mobilenetModel.classify(tightCanvas, 10);
+        const allPreds = [...predFull, ...predMed, ...predTight];
 
-          topLabels = fullPreds.slice(0, 2).map(p => p.className.split(",")[0]);
-
-          for (const pred of allPreds) {
-            const label = pred.className.toLowerCase();
-            if (pred.probability > 0.04 && PROHIBITED_KEYWORDS.some(k => label.includes(k))) {
-              detectedProhibited = pred.className.split(",")[0];
-              break;
-            }
+        for (const pred of allPreds) {
+          const label = pred.className.toLowerCase();
+          if (pred.probability > 0.05 && PROHIBITED_KEYWORDS.some(k => label.includes(k))) {
+            detectedProhibited = pred.className.split(",")[0];
+            break;
           }
         }
+
+        const topDetected = predMed.slice(0, 2).map(p => p.className.split(",")[0]).join(", ");
 
         if (unsafeScore > 0.50) {
           isImageBlocked = true;
@@ -318,13 +337,15 @@
           aiStatus.className = "small mt-2 fw-bold text-danger";
           aiStatus.textContent = `Blocked by AI: Prohibited object detected (${detectedProhibited})!`;
         } else {
-          const detectedText = topLabels.length > 0 ? ` (${topLabels.join(", ")})` : "";
           aiStatus.className = "small mt-2 fw-semibold text-success";
-          aiStatus.textContent = `AI Check Passed: Safe image verified${detectedText}.`;
+          aiStatus.textContent = `AI Check Passed: Safe image verified (Detected: ${topDetected}).`;
         }
       } catch (err) {
-        aiStatus.className = "small mt-2 text-warning fw-semibold";
-        aiStatus.textContent = "AI Scanner Note: " + (err.message || "Check completed");
+        isImageBlocked = true;
+        previewImg.classList.add("d-none");
+        photoInput.value = "";
+        aiStatus.className = "small mt-2 fw-bold text-danger";
+        aiStatus.textContent = "Scan Error: " + (err.message || "Could not verify image.");
       } finally {
         isScanning = false;
         submitBtn.disabled = false;
