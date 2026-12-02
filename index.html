@@ -87,13 +87,12 @@
       <form id="complaintForm">
         <div class="mb-3">
           <label class="form-label fw-semibold small">Your Name / Roll No</label>
-          <input type="text" id="studentName" class="form-control" placeholder="e.g. Ali Raza (BSCS-7)" required />
+          <input type="text" id="studentName" class="form-control" placeholder="e.g. Ali Raza (BSCS-1)" required />
         </div>
 
         <div class="mb-3">
-          <label class="form-label fw-semibold small">University Email</label>
-          <input type="email" id="studentEmail" class="form-control" placeholder="e.g. ali.raza@uos.edu.pk" required />
-          <div class="form-text" style="font-size: 11px;">Only official university email (.edu.pk / .edu) is allowed.</div>
+          <label class="form-label fw-semibold small">Email Address</label>
+          <input type="email" id="studentEmail" class="form-control" placeholder="e.g. ali.raza@gmail.com" required />
         </div>
 
         <div class="mb-3">
@@ -382,12 +381,6 @@
 
       const email = document.getElementById("studentEmail").value.trim().toLowerCase();
       const classSection = document.getElementById("classSection").value;
-
-      // University Email Restriction Check
-      if (!email.endsWith(".edu.pk") && !email.endsWith(".edu")) {
-        alert("Access Restricted: Please use your official University Email (.edu.pk or .edu)!");
-        return;
-      }
 
       if (!classSection) {
         alert("Please select your Class / Section!");
