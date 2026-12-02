@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix It Now — Laptop Admin Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #f1f5f9; font-family: "Segoe UI", Roboto, sans-serif; }
+    .top-navbar {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: white;
+      padding: 18px 28px;
+      border-bottom-left-radius: 22px;
+      border-bottom-right-radius: 22px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.15);
+    }
+    .stat-card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+    }
+    .complaint-card {
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 18px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+      transition: transform 0.15s ease;
+    }
+    .complaint-card:hover { transform: translateY(-2px); }
+    .high-priority-border { border-left: 5px solid #dc2626 !important; }
+    .thumb-img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 12px; cursor: pointer; }
+    .live-alert {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 9999;
+      min-width: 320px;
+      max-width: 400px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+      border-radius: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Live Alert Banner for Laptop -->
+  <div id="liveAlertBox" class="alert alert-primary live-alert d-none" role="alert">
+    <div class="d-flex justify-content-between align-items-start">
+      <div>
+        <div class="fw-bold" id="liveAlertTitle">New Campus Issue!</div>
+        <div class="small mt-1" id="liveAlertBody"></div>
+      </div>
+      <button type="button" class="btn-close ms-2" onclick="document.getElementById('liveAlertBox').classList.add('d-none')"></button>
+    </div>
+  </div>
+
+  <!-- Admin Login Section -->
+  <div id="loginSection" class="container d-flex justify-content-center align-items-center" style="min-height: 92vh;">
+    <div class="card border-0 shadow-lg rounded-4 p-4" style="max-width: 420px; width: 100%;">
+      <div class="text-center mb-3">
+        <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill fw-semibold mb-2">Laptop Admin Console</span>
+        <h4 class="fw-bold mb-1">Fix It Now — Admin</h4>
+        <p class="text-muted small">Sign in to manage campus issues with live desktop sound alerts</p>
+      </div>
+      <form id="adminLoginForm">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Admin Email</label>
+          <input type="email" id="adminEmail" class="form-control" placeholder="admin@campus.edu" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Password</label>
+          <input type="password" id="adminPassword" class="form-control" placeholder="••••••••" required />
+        </div>
+        <div id="loginError" class="alert alert-danger small py-2 d-none"></div>
+        <button type="submit" id="btnLogin" class="btn btn-primary w-100 py-2 fw-bold rounded-3">
+          Sign In to Admin Dashboard
+        </button>
+      </form>
+      <div class="text-center mt-3">
+        <a href="index.html" class="small text-decoration-none">← Back to Student Reporting Portal</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Laptop Admin Dashboard -->
+  <div id="dashboardSection" class="d-none pb-5">
+    <div class="top-navbar mb-4">
+      <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h4 class="fw-bold mb-0">Fix It Now — Admin Dashboard</h4>
+          <small class="opacity-75" id="adminEmailDisplay">Connected • Real-Time Live Feed</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button id="btnTestSound" class="btn btn-sm btn-warning fw-semibold">Test Sound & Pop-up</button>
+          <button id="btnAdminLogout" class="btn btn-sm btn-outline-light fw-semibold">Logout</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container">
+      <!-- Stats Row -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="stat-card">
+            <div class="text-muted small fw-semibold">Pending</div>
+            <div class="fs-3 fw-bold text-warning" id="statPending">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card">
+            <div class="text-muted small fw-semibold">Assigned / Active</div>
+            <div class="fs-3 fw-bold text-primary" id="statActive">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card">
+            <div class="text-muted small fw-semibold">Resolved</div>
+            <div class="fs-3 fw-bold text-success" id="statResolved">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card">
+            <div class="text-muted small fw-semibold">Total Issues</div>
+            <div class="fs-3 fw-bold text-dark" id="statTotal">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex gap-2">
+          <select id="filterStatus" class="form-select form-select-sm fw-semibold" style="width: 170px;">
+            <option value="All">Status: All</option>
+            <option value="Pending">Pending</option>
+            <option value="Assigned">Assigned</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+          <select id="filterClass" class="form-select form-select-sm fw-semibold" style="width: 170px;">
+            <option value="All">Class: All</option>
+            <option value="BSCS-7A">BSCS-7A</option>
+            <option value="BSCS-7B">BSCS-7B</option>
+            <option value="BSCS-5A">BSCS-5A</option>
+            <option value="BSCS-5B">BSCS-5B</option>
+            <option value="BSCS-3A">BSCS-3A</option>
+            <option value="BSCS-3B">BSCS-3B</option>
+            <option value="BSCS-1A">BSCS-1A</option>
+            <option value="BSCS-1B">BSCS-1B</option>
+          </select>
+        </div>
+        <span id="notifStatusBadge" class="badge bg-success">Desktop Sound & Pop-up Ready ✓</span>
+      </div>
+
+      <!-- Complaints Grid -->
+      <div id="complaintsGrid" class="row g-3"></div>
+      <div id="emptyMsg" class="text-center text-muted py-5 d-none">No complaints found for this filter.</div>
+    </div>
+  </div>
+
+  <!-- Update Complaint Modal -->
+  <div class="modal fade" id="updateModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content rounded-4">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Manage Campus Issue</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="editComplaintId" />
+          <input type="hidden" id="editStudentId" />
+          <input type="hidden" id="editTitle" />
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Update Status</label>
+            <select id="editStatus" class="form-select">
+              <option value="Pending">Pending</option>
+              <option value="Assigned">Assigned</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Assign To (Staff / Technician)</label>
+            <input type="text" id="editAssignedTo" class="form-control" placeholder="e.g. Lab Attendant / IT Support" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Admin Remarks</label>
+            <textarea id="editRemarks" class="form-control" rows="3" placeholder="Add resolution notes for student..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="btnSaveUpdate" class="btn btn-primary fw-bold">Save & Notify Student</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, getDoc, updateDoc, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD9uqtclvRQoZiIv_0a1UH_d8vgKutzvDo",
+      authDomain: "smart-management-app-39f54.firebaseapp.com",
+      projectId: "smart-management-app-39f54",
+      storageBucket: "smart-management-app-39f54.firebasestorage.app",
+      messagingSenderId: "315286739455",
+      appId: "1:315286739455:web:30fc18bcc9bf40d8f2afca",
+      measurementId: "G-HB4EYDMG6P"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let allComplaints = [];
+    let isInitialLoad = true;
+    const knownIds = new Set();
+    let unsubscribeComplaints = null;
+    const updateModal = new bootstrap.Modal(document.getElementById("updateModal"));
+
+    // Pleasant Dual-Tone Notification Chime (No external MP3 required)
+    function playChimeSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const osc1 = ctx.createOscillator();
+        const gain1 = ctx.createGain();
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(880, now);
+        gain1.gain.setValueAtTime(0.25, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc1.connect(gain1);
+        gain1.connect(ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.35);
+
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(1174.66, now + 0.16);
+        gain2.gain.setValueAtTime(0.25, now + 0.16);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc2.connect(gain2);
+        gain2.connect(ctx.destination);
+        osc2.start(now + 0.16);
+        osc2.stop(now + 0.6);
+      } catch (e) {
+        console.log("Audio blocked until user click:", e);
+      }
+    }
+
+    function triggerLaptopPopup(title, body) {
+      playChimeSound();
+
+      // In-Screen Floating Pop-up
+      document.getElementById("liveAlertTitle").textContent = title;
+      document.getElementById("liveAlertBody").textContent = body;
+      document.getElementById("liveAlertBox").classList.remove("d-none");
+
+      // Native Windows / Mac Desktop Notification
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(title, { body: body });
+      }
+    }
+
+    async function requestDesktopPermission() {
+      if ("Notification" in window && Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+      const badge = document.getElementById("notifStatusBadge");
+      if ("Notification" in window && Notification.permission === "granted") {
+        badge.className = "badge bg-success";
+        badge.textContent = "Desktop Sound & Pop-up Active ✓";
+      } else {
+        badge.className = "badge bg-warning text-dark";
+        badge.textContent = "In-App Sound Active (Allow Browser Pop-ups)";
+      }
+    }
+
+    document.getElementById("btnTestSound").addEventListener("click", async () => {
+      await requestDesktopPermission();
+      triggerLaptopPopup("Test Alert — Fix It Now", "Desktop pop-up notification & chime sound are working!");
+    });
+
+    // Admin Login
+    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("adminPassword").value;
+      const errBox = document.getElementById("loginError");
+      const btn = document.getElementById("btnLogin");
+
+      errBox.classList.add("d-none");
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+
+      try {
+        await requestDesktopPermission();
+        playChimeSound(); // Unlock browser audio on click
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        errBox.textContent = "Login failed: " + err.message;
+        errBox.classList.remove("d-none");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In to Admin Dashboard";
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // Verify Admin Role
+        const userSnap = await getDoc(doc(db, "users", user.uid));
+        const role = userSnap.exists() ? userSnap.data().role : "";
+        const isAdminEmail = (user.email || "").toLowerCase().includes("admin");
+
+        if (role !== "admin" && !isAdminEmail) {
+          alert("Access Denied: Only Admin accounts can access the Laptop Admin Dashboard.");
+          await signOut(auth);
+          return;
+        }
+
+        document.getElementById("loginSection").classList.add("d-none");
+        document.getElementById("dashboardSection").classList.remove("d-none");
+        document.getElementById("adminEmailDisplay").textContent = `Logged in as ${user.email} • Live Real-Time Sync`;
+        requestDesktopPermission();
+        startRealtimeListener();
+      } else {
+        if (unsubscribeComplaints) unsubscribeComplaints();
+        isInitialLoad = true;
+        knownIds.clear();
+        document.getElementById("dashboardSection").classList.add("d-none");
+        document.getElementById("loginSection").classList.remove("d-none");
+      }
+    });
+
+    document.getElementById("btnAdminLogout").addEventListener("click", () => signOut(auth));
+
+    function startRealtimeListener() {
+      unsubscribeComplaints = onSnapshot(collection(db, "complaints"), (snapshot) => {
+        if (isInitialLoad) {
+          snapshot.docs.forEach(d => knownIds.add(d.id));
+          isInitialLoad = false;
+        } else {
+          snapshot.docChanges().forEach(change => {
+            if (change.type === "added" && !knownIds.has(change.doc.id)) {
+              knownIds.add(change.doc.id);
+              const c = change.doc.data();
+              const cls = c.classSection ? ` (${c.classSection})` : "";
+              triggerLaptopPopup(
+                `New Campus Issue${cls}`,
+                `${c.title} • ${c.location} (by ${c.studentName || "Student"})`
+              );
+            }
+          });
+        }
+
+        allComplaints = snapshot.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => {
+            const aHigh = a.priority === "High" || (a.upvoteCount || 1) >= 3 ? 1 : 0;
+            const bHigh = b.priority === "High" || (b.upvoteCount || 1) >= 3 ? 1 : 0;
+            if (bHigh !== aHigh) return bHigh - aHigh;
+            return (b.timestamp || 0) - (a.timestamp || 0);
+          });
+
+        document.getElementById("statPending").textContent = allComplaints.filter(c => c.status === "Pending").length;
+        document.getElementById("statActive").textContent = allComplaints.filter(c => c.status === "Assigned" || c.status === "In Progress").length;
+        document.getElementById("statResolved").textContent = allComplaints.filter(c => c.status === "Resolved").length;
+        document.getElementById("statTotal").textContent = allComplaints.length;
+
+        renderComplaints();
+      });
+    }
+
+    function renderComplaints() {
+      const statusVal = document.getElementById("filterStatus").value;
+      const classVal = document.getElementById("filterClass").value;
+
+      const filtered = allComplaints.filter(c => {
+        const matchStatus = statusVal === "All" || c.status === statusVal;
+        const matchClass = classVal === "All" || c.classSection === classVal;
+        return matchStatus && matchClass;
+      });
+
+      const grid = document.getElementById("complaintsGrid");
+      const emptyMsg = document.getElementById("emptyMsg");
+      grid.innerHTML = "";
+
+      if (filtered.length === 0) {
+        emptyMsg.classList.remove("d-none");
+        return;
+      }
+      emptyMsg.classList.add("d-none");
+
+      filtered.forEach(c => {
+        const isHigh = c.priority === "High" || (c.upvoteCount || 1) >= 3;
+        const badgeColor =
+          c.status === "Resolved" ? "bg-success" :
+          c.status === "In Progress" ? "bg-info text-dark" :
+          c.status === "Assigned" ? "bg-primary" : "bg-warning text-dark";
+
+        const col = document.createElement("div");
+        col.className = "col-md-6 col-lg-4";
+        col.innerHTML = `
+          <div class="complaint-card h-100 d-flex flex-column justify-content-between ${isHigh ? "high-priority-border" : ""}">
+            <div>
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <h6 class="fw-bold mb-0">${c.title || "Untitled"}</h6>
+                <span class="badge ${badgeColor}">${c.status || "Pending"}</span>
+              </div>
+              <div class="mb-2">
+                <span class="badge bg-light text-primary border">${c.classSection || "General"}</span>
+                <span class="badge bg-light text-dark border">▲ Upvotes: ${c.upvoteCount || 1}</span>
+                ${isHigh ? `<span class="badge bg-danger">HIGH PRIORITY</span>` : ""}
+              </div>
+              <div class="small text-muted mb-2">
+                <strong>${c.category || "Issue"}</strong> • ${c.location || ""}
+              </div>
+              <p class="small text-dark mb-2">${c.description || ""}</p>
+              ${c.imageUrl ? `<img src="${c.imageUrl}" class="thumb-img mb-2" onclick="window.open('${c.imageUrl}', '_blank')" />` : ""}
+            </div>
+            <div class="border-top pt-2 mt-2">
+              <div class="small text-muted mb-1">By: <strong>${c.studentName || "Student"}</strong></div>
+              <div class="small text-muted mb-2">Assigned: <strong>${c.assignedTo || "Unassigned"}</strong></div>
+              <button class="btn btn-sm btn-outline-primary w-100 fw-semibold manage-btn">Manage / Update</button>
+            </div>
+          </div>
+        `;
+        col.querySelector(".manage-btn").addEventListener("click", () => openManageModal(c));
+        grid.appendChild(col);
+      });
+    }
+
+    document.getElementById("filterStatus").addEventListener("change", renderComplaints);
+    document.getElementById("filterClass").addEventListener("change", renderComplaints);
+
+    function openManageModal(c) {
+      document.getElementById("editComplaintId").value = c.id;
+      document.getElementById("editStudentId").value = c.studentId || "";
+      document.getElementById("editTitle").value = c.title || "Complaint";
+      document.getElementById("editStatus").value = c.status || "Pending";
+      document.getElementById("editAssignedTo").value = c.assignedTo || "Unassigned";
+      document.getElementById("editRemarks").value = c.adminRemarks || "";
+      updateModal.show();
+    }
+
+    document.getElementById("btnSaveUpdate").addEventListener("click", async () => {
+      const id = document.getElementById("editComplaintId").value;
+      const studentId = document.getElementById("editStudentId").value;
+      const title = document.getElementById("editTitle").value;
+      const newStatus = document.getElementById("editStatus").value;
+      const assignedTo = document.getElementById("editAssignedTo").value.trim() || "Unassigned";
+      const remarks = document.getElementById("editRemarks").value.trim();
+
+      const btn = document.getElementById("btnSaveUpdate");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      try {
+        await updateDoc(doc(db, "complaints", id), {
+          status: newStatus,
+          assignedTo: assignedTo,
+          adminRemarks: remarks
+        });
+
+        // Send push notification trigger to Student's Android App
+        if (studentId && !studentId.endsWith("_user")) {
+          await addDoc(collection(db, "notifications"), {
+            studentId: studentId,
+            complaintId: id,
+            message: `Your issue "${title}" is now ${newStatus} (Assigned to: ${assignedTo}).`,
+            isRead: false,
+            timestamp: Date.now()
+          });
+        }
+
+        updateModal.hide();
+      } catch (err) {
+        alert("Failed to update: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save & Notify Student";
+      }
+    });
+  </script>
+</body>
+</html>
