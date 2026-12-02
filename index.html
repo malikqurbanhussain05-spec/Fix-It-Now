@@ -75,6 +75,7 @@
         <p class="small mb-2">Your issue has been verified by AI and sent to Admin.</p>
         <div class="bg-white rounded-3 p-2 border small mb-3">
           <div><strong>Reference ID:</strong> <span id="refId" class="text-primary"></span></div>
+          <div><strong>Class / Section:</strong> <span id="refClass" class="fw-semibold"></span></div>
           <div><strong>Status:</strong> <span class="badge bg-warning text-dark">Pending</span></div>
         </div>
         <button type="button" id="newComplaintBtn" class="btn btn-sm btn-outline-success fw-semibold">
@@ -87,6 +88,27 @@
         <div class="mb-3">
           <label class="form-label fw-semibold small">Your Name / Roll No</label>
           <input type="text" id="studentName" class="form-control" placeholder="e.g. Ali Raza (BSCS-7)" required />
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">University Email</label>
+          <input type="email" id="studentEmail" class="form-control" placeholder="e.g. ali.raza@uos.edu.pk" required />
+          <div class="form-text" style="font-size: 11px;">Only official university email (.edu.pk / .edu) is allowed.</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">Class / Section</label>
+          <select id="classSection" class="form-select" required>
+            <option value="">Select Class / Section</option>
+            <option value="BSCS-7A">BSCS-7A</option>
+            <option value="BSCS-7B">BSCS-7B</option>
+            <option value="BSCS-5A">BSCS-5A</option>
+            <option value="BSCS-5B">BSCS-5B</option>
+            <option value="BSCS-3A">BSCS-3A</option>
+            <option value="BSCS-3B">BSCS-3B</option>
+            <option value="BSCS-1A">BSCS-1A</option>
+            <option value="BSCS-1B">BSCS-1B</option>
+          </select>
         </div>
 
         <div class="mb-3">
@@ -163,7 +185,7 @@
       androidBox.classList.remove("d-none");
     }
 
-    // Load MobileNet v1 (Direct Google Cloud Storage URL - No CORS block!)
+    // Load MobileNet v1 + NSFWJS
     let mobilenetModel = null;
     let nsfwModel = null;
     let aiLoadPromise = null;
@@ -198,7 +220,6 @@
     }
     initAIModels();
 
-    // Create 224x224 Canvas at different zoom levels (1.0 = Full, 0.65 = Medium Crop, 0.45 = Tight Screen Zoom)
     function createScanCanvas(imgEl, cropRatio = 1.0) {
       const canvas = document.createElement("canvas");
       canvas.width = 224;
@@ -272,7 +293,6 @@
       aiStatus.classList.remove("d-none");
 
       try {
-        // Load image into preview element
         const objectUrl = URL.createObjectURL(file);
         await new Promise((resolve, reject) => {
           previewImg.onload = resolve;
@@ -284,13 +304,11 @@
         }
         previewImg.classList.remove("d-none");
 
-        // Ensure AI model is loaded (never skip silently!)
         await initAIModels();
         if (!mobilenetModel) {
           throw new Error("AI Model could not load. Please check internet and retry.");
         }
 
-        // Scan 3 zoom levels: Full (100%), Medium Zoom (65%), Tight Screen Zoom (45%)
         const fullCanvas = createScanCanvas(previewImg, 1.0);
         const medCanvas = createScanCanvas(previewImg, 0.65);
         const tightCanvas = createScanCanvas(previewImg, 0.45);
@@ -298,7 +316,6 @@
         let unsafeScore = 0;
         let detectedProhibited = null;
 
-        // 1. Check Explicit / NSFW Content
         if (nsfwModel) {
           const nsfwPreds = await nsfwModel.classify(fullCanvas);
           nsfwPreds.forEach(p => {
@@ -308,7 +325,6 @@
           });
         }
 
-        // 2. Check Prohibited Objects across all 3 zoom levels
         const predFull = await mobilenetModel.classify(fullCanvas, 10);
         const predMed = await mobilenetModel.classify(medCanvas, 10);
         const predTight = await mobilenetModel.classify(tightCanvas, 10);
@@ -364,6 +380,20 @@
         return;
       }
 
+      const email = document.getElementById("studentEmail").value.trim().toLowerCase();
+      const classSection = document.getElementById("classSection").value;
+
+      // University Email Restriction Check
+      if (!email.endsWith(".edu.pk") && !email.endsWith(".edu")) {
+        alert("Access Restricted: Please use your official University Email (.edu.pk or .edu)!");
+        return;
+      }
+
+      if (!classSection) {
+        alert("Please select your Class / Section!");
+        return;
+      }
+
       submitBtn.disabled = true;
       submitBtn.textContent = "Submitting...";
 
@@ -397,12 +427,18 @@
           status: "Pending",
           studentId: detectedSource,
           studentName: document.getElementById("studentName").value.trim(),
+          studentEmail: email,
+          classSection: classSection,
+          upvoteCount: 1,
+          upvotedBy: [email],
+          priority: "Normal",
           assignedTo: "Unassigned",
           adminRemarks: "",
           timestamp: Date.now()
         });
 
         document.getElementById("refId").textContent = docRef.id.slice(0, 8).toUpperCase();
+        document.getElementById("refClass").textContent = classSection;
         form.reset();
         previewImg.classList.add("d-none");
         aiStatus.classList.add("d-none");
